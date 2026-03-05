@@ -1,0 +1,182 @@
+﻿version: 1
+generated_at: "2026-03-05"
+sources:
+  - docs/sources/bpma_app_prd.pdf
+  - docs/sources/ANEXO 1 - Rastreabilidade de recebimento.docx
+  - docs/sources/ANEXO 2 - Controle Temperatura dos equipamentos.pdf
+  - docs/sources/ANEXO 3 - Higienização de hortifruti.pdf
+  - docs/sources/ANEXO 3.1 - PLANO_DE_LIMPEZA_DIARIO - K PLATZ - almoxarifado.pdf
+  - docs/sources/ANEXO 3.1 - PLANO_DE_LIMPEZA_DIARIO - K PLATZ - área de louças.pdf
+  - docs/sources/ANEXO 3.2 - PLANO_DE_LIMPEZA_SEMANAL_ almox.pdf
+  - docs/sources/ANEXO 3.2 - PLANO_DE_LIMPEZA_SEMANAL_ bar e restaurante.pdf
+  - docs/sources/ANEXO 4- Controle da Qualidade do óleo.pdf
+  - docs/sources/ANEXO 7 - Controle de amostras e temperatura do buffet café da manhã.pdf
+
+rbac:
+  roles:
+    - operator
+    - supervisor
+    - quality
+    - admin
+
+global_rules:
+  open_nonconformity_on_critical_nonconformity: true
+  require_corrective_action_on_nonconformity: true
+  open_nonconformity_on_critical_temperature_out_of_range: true
+
+templates:
+  receiving_traceability:
+    frequency: on_receiving
+    status_options: [C, NC]
+    critical_status_fields:
+      - transporte_entregador_status
+      - aspecto_sensorial_status
+      - embalagem_status
+    require_corrective_action_if_any_status_nc: true
+    temperature_by_product_type:
+      congelados:
+        max_c: -12
+      pescados:
+        max_c: 3
+      carnes:
+        max_c: 7
+      alimentos_prontos_com_carnes_e_pescados_crus:
+        max_c: 5
+      demais_produtos:
+        max_c: 10
+        note: "ou conforme fabricante"
+      panificacao_confeitaria_com_recheio_refrigerado:
+        max_c: 5
+
+  equipment_temperature:
+    frequency: daily
+    shifts: [manha, tarde]
+    categories:
+      refrigerados:
+        ideal:
+          max_c: 4
+        acceptable:
+          min_c: 5
+          max_c: 8
+          action: "variação aceitável no turno; se persistir no turno seguinte, acionar manutenção"
+        critical:
+          min_exclusive_c: 8
+          action: "solicitar manutenção urgente"
+          auto_open_nc: true
+      freezer:
+        ideal:
+          max_c: -18
+        acceptable:
+          min_c: -17
+          max_c: -14
+        critical:
+          threshold_c: -13
+          comparator: "TODO_SOURCE_AMBIGUOUS_ABOVE_OR_BELOW"
+          action: "solicitar manutenção urgente"
+          auto_open_nc: true
+      quentes:
+        ideal:
+          min_exclusive_c: 80
+        critical:
+          max_inclusive_c: 80
+          action: "aguardar atingir temperatura adequada"
+          auto_open_nc: true
+
+  hortifruti_sanitization:
+    frequency: per_operation
+    required_fields:
+      - hortifruti
+      - produto_utilizado
+      - inicio_processo
+      - termino_processo
+      - responsavel
+
+  daily_cleaning_almox:
+    frequency: daily
+    shifts: [manha, tarde]
+    default_items:
+      - Prateleiras
+      - Paredes
+      - Piso
+      - Lixeiras
+      - Pallets
+      - Porta
+      - Rodapes
+    require_action_plan_if_nc: true
+
+  daily_cleaning_cold_kitchen:
+    frequency: daily
+    shifts: [manha, tarde, madrugada]
+    default_items:
+      - Bancadas e prateleiras
+      - Pias de pre-preparo
+      - Pia de lavagem das maos
+      - Balanca
+      - Batedeira
+      - Liquidificador
+      - Cortador de legumes
+      - Geladeira
+      - Paredes
+      - Utensilios de preparo
+      - Lixeiras
+      - Pisos
+      - Ralos
+    require_action_plan_if_nc: true
+
+  weekly_cleaning_almox:
+    frequency: weekly
+    default_product: "Oasis Pro Peroxide + Álcool A&B"
+    default_items:
+      - Caixas plasticas
+      - Prateleiras
+      - Lixeiras
+      - Piso, paredes e teto
+      - Estrados
+    require_action_plan_if_nc: true
+
+  weekly_cleaning_bar_restaurant:
+    frequency: weekly
+    default_product: "Oasis Pro Peroxide + Álcool A&B"
+    default_items:
+      - Geladeiras
+      - Armarios
+      - Caixas de alimentos
+      - Pia de lavagem
+      - Prateleiras e bancadas
+      - Lixeiras
+      - Piso, paredes e teto
+      - Microondas
+      - Maquina de cafe e nespresso
+      - Placa de inducao
+      - Pista fria
+    require_action_plan_if_nc: true
+
+  oil_quality:
+    frequency: daily
+    rules:
+      max_temperature_c: 180
+      temperature_check_when_fryer_used: true
+      strip_test_every_days: 3
+      auto_open_nc_if_temperature_gt_max: true
+      dashboard_alert_if_strip_test_overdue_days: 3
+
+  breakfast_buffet:
+    frequency: daily
+    rules:
+      hot_food:
+        min_c: 60
+        max_exposure_hours: 6
+        below_min_max_exposure_hours: 1
+      cold_food:
+        max_c: 10
+        max_exposure_hours: 4
+        between_10_and_21_max_exposure_hours: 2
+      raw_meat_or_fish_preparations:
+        max_c: 5
+        max_exposure_hours: 2
+      corrective_action_legend:
+        "1": "Alimentos expostos por menos de 1 hora no buffet"
+        "2": "Alimentos expostos por menos de 2 horas no buffet"
+        "3": "Alimento descartado"
+      todo:
+        - "Confirmar significado da 3ª coluna T°C no anexo (produto/equipamento/referência)"

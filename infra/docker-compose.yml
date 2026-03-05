@@ -1,0 +1,38 @@
+﻿services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: bpma-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: bpma
+      POSTGRES_USER: bpma
+      POSTGRES_PASSWORD: bpma
+    ports:
+      - "5432:5432"
+    volumes:
+      - bpma_pg_data:/var/lib/postgresql/data
+
+  api:
+    build:
+      context: ../apps/api
+    container_name: bpma-api
+    depends_on:
+      - postgres
+    environment:
+      APP_NAME: BPMA API
+      ENV: dev
+      API_V1_PREFIX: /api/v1
+      SECRET_KEY: change-me-in-production
+      ACCESS_TOKEN_EXPIRE_MINUTES: 30
+      REFRESH_TOKEN_EXPIRE_MINUTES: 10080
+      DATABASE_URL: postgresql+psycopg://bpma:bpma@postgres:5432/bpma
+      UPLOAD_DIR: uploads
+      CORS_ORIGINS: http://localhost:19006,http://localhost:8081
+    volumes:
+      - ../apps/api:/app
+    ports:
+      - "8000:8000"
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+
+volumes:
+  bpma_pg_data:
